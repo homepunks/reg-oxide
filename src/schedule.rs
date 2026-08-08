@@ -1,9 +1,9 @@
-use std::sync::LazyLock;
-use std::collections::BTreeMap;
-use std::{path, fs};
-use thiserror::Error;
-use regex::Regex;
 use anyhow::Context;
+use regex::Regex;
+use std::collections::BTreeMap;
+use std::sync::LazyLock;
+use std::{fs, path};
+use thiserror::Error;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum SectionKind {
@@ -42,8 +42,10 @@ pub enum ScheduleError {
     #[error("line {line}: {kind:?} section listed twice - pick one")]
     DuplicateKind { line: usize, kind: SectionKind },
 
-    #[error("line {line}: cannot read {text:?} as a section - expected a number \
-        followed by a kind, like 3L or 8Lb")]
+    #[error(
+        "line {line}: cannot read {text:?} as a section - expected a number \
+        followed by a kind, like 3L or 8Lb"
+    )]
     MalformedSection { line: usize, text: String },
 
     #[error("line {line}: nothing after `:` - expected sections like `3L, 8Lb`")]
@@ -53,9 +55,8 @@ pub enum ScheduleError {
     MissingCode { line: usize },
 }
 
-static SECTION_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^([0-9]+)\s*([A-Za-z]+)$").unwrap()
-});
+static SECTION_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^([0-9]+)\s*([A-Za-z]+)$").unwrap());
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Course {
@@ -82,11 +83,11 @@ fn parse_line(line: &str, line_no: usize) -> Result<Option<Course>, ScheduleErro
     let Some((code, rest)) = line.split_once(':') else {
         return Ok(None);
     };
-    
+
     let code = code.trim();
     let rest = rest.trim();
     if code.is_empty() {
-        return Err(ScheduleError::MissingCode {line: line_no})
+        return Err(ScheduleError::MissingCode { line: line_no });
     }
 
     let mut sections = BTreeMap::new();
@@ -96,19 +97,26 @@ fn parse_line(line: &str, line_no: usize) -> Result<Option<Course>, ScheduleErro
             continue;
         }
 
-        let caps = SECTION_RE.captures(piece).ok_or_else(|| {
-            ScheduleError::MalformedSection { line: line_no, text: piece.to_string() }
-        })?;
+        let caps = SECTION_RE
+            .captures(piece)
+            .ok_or_else(|| ScheduleError::MalformedSection {
+                line: line_no,
+                text: piece.to_string(),
+            })?;
 
         let digits = &caps[1];
         let token = &caps[2];
-        
-        let kind = SectionKind::from_token(token).ok_or_else(|| {
-            ScheduleError::UnknownKind { line: line_no, token: token.to_string() }
+
+        let kind = SectionKind::from_token(token).ok_or_else(|| ScheduleError::UnknownKind {
+            line: line_no,
+            token: token.to_string(),
         })?;
 
         if sections.insert(kind, digits.to_string()).is_some() {
-            return Err(ScheduleError::DuplicateKind { line: line_no, kind });
+            return Err(ScheduleError::DuplicateKind {
+                line: line_no,
+                kind,
+            });
         }
     }
 
@@ -116,13 +124,16 @@ fn parse_line(line: &str, line_no: usize) -> Result<Option<Course>, ScheduleErro
         return Err(ScheduleError::NoSections { line: line_no });
     }
 
-    Ok(Some(Course { code: code.to_string(), sections }))
+    Ok(Some(Course {
+        code: code.to_string(),
+        sections,
+    }))
 }
 
 fn parse_schedule(input: &str) -> Result<Vec<Course>, ScheduleError> {
     let mut courses = Vec::new();
     for (i, ln) in input.lines().enumerate() {
-        if let Some(course) = parse_line(ln, i+1)? {
+        if let Some(course) = parse_line(ln, i + 1)? {
             courses.push(course);
         }
     }
@@ -133,6 +144,5 @@ fn parse_schedule(input: &str) -> Result<Vec<Course>, ScheduleError> {
 pub fn load(path: &path::Path) -> anyhow::Result<Vec<Course>> {
     let txt = fs::read_to_string(path)
         .with_context(|| format!("reading schedule from {}", path.display()))?;
-    parse_schedule(&txt)
-        .with_context(|| format!("parsing schedule from {}", path.display()))
+    parse_schedule(&txt).with_context(|| format!("parsing schedule from {}", path.display()))
 }
