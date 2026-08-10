@@ -5,8 +5,8 @@ mod selectors;
 mod wait;
 
 use anyhow::{Context, Result};
-use std::{path, env};
 use std::time::{Duration, Instant};
+use std::{env, path};
 use thirtyfour::PageLoadStrategy;
 use thirtyfour::prelude::*;
 use tracing_subscriber::EnvFilter;
@@ -57,8 +57,8 @@ async fn launch() -> Result<WebDriver> {
         caps.set_binary(&bin.to_string_lossy())?;
     }
 
-    let profile = path::PathBuf::from(env::var_os("HOME").unwrap_or_default())
-        .join(".course-registration");
+    let profile =
+        path::PathBuf::from(env::var_os("HOME").unwrap_or_default()).join(".course-registration");
     caps.add_arg(&format!("--user-data-dir={}", profile.display()))?;
     caps.set_page_load_strategy(PageLoadStrategy::Eager)?;
     caps.add_arg("--disable-notifications")?;
