@@ -5,8 +5,9 @@ mod selectors;
 mod wait;
 
 use anyhow::{Context, Result};
-use std::path;
+use std::{path, env};
 use std::time::{Duration, Instant};
+use thirtyfour::PageLoadStrategy;
 use thirtyfour::prelude::*;
 use tracing_subscriber::EnvFilter;
 
@@ -25,8 +26,8 @@ async fn main() -> Result<()> {
         EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("reg_oxide=info"));
     tracing_subscriber::fmt().with_env_filter(filter).init();
 
-    let email = std::env::var("REG_EMAIL").context("REG_EMAIL is not set")?;
-    let password = std::env::var("REG_PASSWORD").context("REG_PASSWORD is not set")?;
+    let email = env::var("REG_EMAIL").context("REG_EMAIL is not set")?;
+    let password = env::var("REG_PASSWORD").context("REG_PASSWORD is not set")?;
 
     let courses = schedule::load(path::Path::new("schedule.txt"))?;
     if courses.is_empty() {
@@ -56,9 +57,10 @@ async fn launch() -> Result<WebDriver> {
         caps.set_binary(&bin.to_string_lossy())?;
     }
 
-    let profile = path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
+    let profile = path::PathBuf::from(env::var_os("HOME").unwrap_or_default())
         .join(".course-registration");
     caps.add_arg(&format!("--user-data-dir={}", profile.display()))?;
+    caps.set_page_load_strategy(PageLoadStrategy::Eager)?;
     caps.add_arg("--disable-notifications")?;
     caps.add_experimental_option("excludeSwitches", vec!["enable-automation"])?;
     caps.add_experimental_option(
