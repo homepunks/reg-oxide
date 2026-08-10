@@ -11,7 +11,7 @@ const FIELD_TIMEOUT: Duration = Duration::from_secs(10);
 const LOGIN_PROBE: Duration = Duration::from_secs(3);
 const POLL: Duration = Duration::from_millis(250);
 const RESULT_TIMEOUT: Duration = Duration::from_secs(5);
-const DIALOG_TIMEOUT: Duration = Duration::from_secs(2);
+const DIALOG_TIMEOUT: Duration = Duration::from_millis(800);
 
 pub async fn login(driver: &WebDriver, email: &str, password: &str) -> Result<()> {
     let user = driver
@@ -211,9 +211,21 @@ pub async fn select_and_register(
     };
     register.click().await?;
 
+    let appeared = driver
+        .query(selectors::waitlist_accept())
+        .or(selectors::dialog_close())
+        .wait(DIALOG_TIMEOUT, POLL)
+        .first_opt()
+        .await?
+        .is_some();
+
+    if !appeared {
+        return Ok(Outcome::Registered);
+    }
+
     let waitlisted = match driver
         .query(selectors::waitlist_accept())
-        .wait(DIALOG_TIMEOUT, POLL)
+        .nowait()
         .and_clickable()
         .first_opt()
         .await?
